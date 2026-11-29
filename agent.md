@@ -181,6 +181,11 @@ Every `PUT`/`PATCH` with an `application/json` body distinguishes three states p
 - **Apply** (`PatchFieldApplyExtensions`): `ApplyNullable` (nullable reference columns), `ApplyNullableValue` (nullable value-type columns), `ApplyRequired` (NOT NULL columns; explicit `null` throws a 422 `ValidationException` as a safety net). Each returns `true` only when the entity really changed (structural comparison for JSONB dictionaries/collections via `PatchValueComparer`, so `{}` is stored but an identical payload is a no-op).
 - **No-op rule**: when no `Apply*` returned `true`, handlers MUST NOT touch `UpdatedAt`/`UpdatedBy`, MUST NOT call `SaveChangesAsync`, and return the current record with `200 OK`. Validation/uniqueness queries still run.
 
+### 🌐 Multilingual DTO & Validation (`LanguageDto`, `LanguageDtoValidator`, `PatchFieldLanguageExtensions`)
+- **`ICOT.Core.Utils.DTOs.LanguageDto`**: Standardized multilingual DTO supporting the four platform languages (`fa`, `en`, `ar`, `tr` from `LanguageCode`) with `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]` and `[JsonExtensionData] Dictionary<string, JsonElement>? AdditionalData` to capture any unsupported keys. Provides `GetUnsupportedKeys()`, `ToDictionary()` (preserves empty strings `""`, returns empty dictionary for `{}`), and `FromDictionary(...)`.
+- **`LanguageDtoValidator` & `LanguageDtoValidationExtensions.ValidLanguage()`**: FluentValidation validator and `IRuleBuilder<T, LanguageDto>` extension that rejects payloads containing keys outside `LanguageCode.All` (HTTP `422`). Designed to compose directly with `RuleForPatch(x => ...).WhenHasValue(r => r.ValidLanguage())`.
+- **`PatchFieldLanguageExtensions.ToDictionaryPatchField()`** (`ICOT.Core.Patch`): Converts `PatchField<LanguageDto>` into `PatchField<Dictionary<string, string>>` while preserving `Unspecified`, `Null`, and `Value` states for `ApplyNullable(...)` on JSONB columns.
+
 ## Naming & Casing Standard
 
 | بخش | Convention استاندارد | مثال |
