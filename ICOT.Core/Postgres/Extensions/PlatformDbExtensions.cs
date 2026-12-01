@@ -94,6 +94,8 @@ public static class PlatformDbExtensions
             ConfigurePlatformNpgsqlOptions(options, dataSource, sp),
             poolSize: 1024);
 
+        services.TryAddScoped<ICOT.Core.Postgres.Locking.ITransactionalLock, ICOT.Core.Postgres.Locking.PostgresTransactionalLock<TContext>>();
+
         return services;
     }
 
