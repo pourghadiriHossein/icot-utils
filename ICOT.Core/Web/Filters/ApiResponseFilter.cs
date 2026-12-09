@@ -20,6 +20,14 @@ public class ApiResponseFilter : IAsyncResultFilter
 
     public async Task OnResultExecutionAsync(ResultExecutingContext context, ResultExecutionDelegate next)
     {
+        // Do not mutate headers or wrap results when the response has already started
+        // (e.g. WebSocket upgrades, direct Response.Write* calls, or streaming responses).
+        if (context.HttpContext.Response.HasStarted || context.HttpContext.WebSockets.IsWebSocketRequest)
+        {
+            await next();
+            return;
+        }
+
         // Enforce application/json for all responses
         context.HttpContext.Response.ContentType = "application/json";
 
