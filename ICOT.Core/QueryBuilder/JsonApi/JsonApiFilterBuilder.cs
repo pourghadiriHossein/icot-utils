@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -487,7 +488,7 @@ public static class JsonApiFilterBuilder
             {
                 var underlyingType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
                 var convertedValue = ConvertValue(cleanValue, underlyingType);
-                if (convertedValue == null) return null;
+                if (convertedValue == null) return Expression.Constant(false);
 
                 Expression constant;
                 if (propertyType != underlyingType)
@@ -511,7 +512,7 @@ public static class JsonApiFilterBuilder
             }
             catch
             {
-                return null;
+                return Expression.Constant(false);
             }
         }
     }
@@ -529,11 +530,23 @@ public static class JsonApiFilterBuilder
 
         foreach (var v in rawValues)
         {
-            var converted = ConvertValue(v.Trim(), underlyingType);
-            if (converted != null)
+            try
             {
-                list.Add(converted);
+                var converted = ConvertValue(v.Trim(), underlyingType);
+                if (converted != null)
+                {
+                    list.Add(converted);
+                }
             }
+            catch
+            {
+                // Ignore unparseable items; if none remain, handle empty list below.
+            }
+        }
+
+        if (list.Count == 0)
+        {
+            return isNot ? Expression.Constant(true) : Expression.Constant(false);
         }
 
         var containsMethod = listType.GetMethod("Contains", new[] { underlyingType });
@@ -586,6 +599,12 @@ public static class JsonApiFilterBuilder
             return dt.ToUniversalTime();
         }
 
+        if (underlyingType == typeof(DateOnly))
+            return DateOnly.Parse(value, CultureInfo.InvariantCulture);
+
+        if (underlyingType == typeof(TimeOnly))
+            return TimeOnly.Parse(value, CultureInfo.InvariantCulture);
+
         if (underlyingType == typeof(bool))
             return bool.Parse(value);
 
@@ -601,6 +620,8 @@ public static class JsonApiFilterBuilder
             || underlying == typeof(decimal) 
             || underlying == typeof(DateTime) 
             || underlying == typeof(DateTimeOffset) 
+            || underlying == typeof(DateOnly) 
+            || underlying == typeof(TimeOnly) 
             || underlying == typeof(TimeSpan) 
             || underlying == typeof(Guid);
     }
